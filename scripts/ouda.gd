@@ -46,6 +46,11 @@ const RUN_FILES := {
 var is_sprinting := false
 var state := State.IDLE
 var direction := "down"
+var _ai_controlled := false
+
+
+func set_active(v: bool):
+	_ai_controlled = not v
 
 
 func _ready():
@@ -129,6 +134,14 @@ static func _is_empty(img: Image) -> bool:
 
 
 func _physics_process(delta: float):
+	if _ai_controlled:
+		if velocity.length() > 0.1:
+			_change_to(State.WALK)
+		else:
+			_change_to(State.IDLE)
+		move_and_slide()
+		return
+
 	var input_dir := Vector2(
 		Input.get_axis("move_left", "move_right"),
 		Input.get_axis("move_up", "move_down")
