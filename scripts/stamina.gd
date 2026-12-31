@@ -10,38 +10,45 @@ signal stamina_changed(current, max_value)
 var current: float
 var _regen_timer: float = 0.0
 var _depleting: bool = false
+var _was_depleted := false
+
 
 func _ready():
-    current = max_stamina
+	current = max_stamina
+
 
 func _process(delta: float):
-    if _depleting:
-        current = max(0.0, current - drain_rate * delta)
-        _regen_timer = 0.0
-        if current <= 0.0:
-            _depleting = false
-    else:
-        if current < max_stamina:
-            _regen_timer += delta
-            if _regen_timer >= regen_delay:
-                current = min(max_stamina, current + regen_rate * delta)
+	if _depleting:
+		current = max(0.0, current - drain_rate * delta)
+		_regen_timer = 0.0
+		if current <= 0.0:
+			_depleting = false
+			_was_depleted = true
+	else:
+		if current < max_stamina:
+			_regen_timer += delta
+			if _regen_timer >= regen_delay:
+				current = min(max_stamina, current + regen_rate * delta)
+		if current >= max_stamina:
+			_was_depleted = false
 
-    stamina_changed.emit(current, max_stamina)
+	stamina_changed.emit(current, max_stamina)
+
 
 func start_deplete():
-    _depleting = true
+	_depleting = true
+
 
 func stop_deplete():
-    _depleting = false
-    _regen_timer = 0.0
+	_depleting = false
+	_regen_timer = 0.0
+
 
 func has_stamina() -> bool:
-    return current > 0.0
+	return current > 0.0
 
-func consume(amount: float) -> bool:
-    if current >= amount:
-        current -= amount
-        stamina_changed.emit(current, max_stamina)
-        _regen_timer = 0.0
-        return true
-    return false
+
+func can_sprint() -> bool:
+	if _was_depleted:
+		return current >= max_stamina
+	return current > 0.0

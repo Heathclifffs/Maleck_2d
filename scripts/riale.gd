@@ -196,6 +196,12 @@ var _pushing_block: Node2D = null
 var _climbing_target: Node2D = null
 var _in_water := false
 var _water_count := 0
+var _ai_controlled := false
+
+
+func set_active(v: bool):
+	_ai_controlled = not v
+
 
 var jump_timer := 0.0
 var jump_base_offset := 0.0
@@ -226,6 +232,14 @@ func _on_water_exited():
 	if _water_count <= 0:
 		_water_count = 0
 		_in_water = false
+
+
+func _water_safety_check():
+	if _in_water and _water_count <= 0:
+		_water_count = 0
+		_in_water = false
+	elif not _in_water and _water_count > 0:
+		_water_count = 0
 
 
 func _setup_input():
@@ -336,6 +350,8 @@ static func _is_empty(img: Image) -> bool:
 
 
 func _unhandled_input(event: InputEvent):
+	if _ai_controlled:
+		return
 	if event.is_action_pressed("attack"):
 		if state == State.ATTACK1 or state == State.ATTACK2:
 			_combo_queued = true
@@ -417,6 +433,7 @@ func _on_animation_finished():
 
 
 func _physics_process(delta: float):
+	_water_safety_check()
 	if state == State.ATTACK1 or state == State.ATTACK2 or state == State.PICKUP or state == State.DEATH or state == State.TAKEN_DAMAGE:
 		move_and_slide()
 		return
@@ -438,6 +455,25 @@ func _physics_process(delta: float):
 	_update_climbable_prompts()
 
 	if state == State.SLIDE:
+		move_and_slide()
+		return
+
+	if _ai_controlled:
+		if _in_water and state in [State.IDLE, State.WALK, State.RUN, State.COMBAT_IDLE]:
+			_change_to(State.SWIM)
+			move_and_slide()
+			return
+		if not _in_water and state == State.SWIM:
+			_change_to(State.COMBAT_IDLE if combat_mode else State.IDLE)
+			move_and_slide()
+			return
+		if state == State.SWIM:
+			move_and_slide()
+			return
+		if velocity.length() > 0.1:
+			_change_to(State.WALK)
+		else:
+			_change_to(State.IDLE)
 		move_and_slide()
 		return
 
@@ -486,7 +522,7 @@ func _physics_process(delta: float):
 		Input.get_axis("move_up", "move_down")
 	)
 
-	is_sprinting = Input.is_action_pressed("sprint") and stamina.has_stamina()
+	is_sprinting = Input.is_action_pressed("sprint") and stamina.can_sprint()
 
 	if input_dir.length() > 0.2:
 		direction = _dir_from_input(input_dir)

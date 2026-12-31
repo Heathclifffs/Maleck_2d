@@ -3,6 +3,7 @@ extends Node2D
 @onready var riale := $Riale
 @onready var ouda := $Ouda
 @onready var player: Node2D = riale
+@onready var enemy: Node2D = ouda
 @onready var info := $UI/InfoLabel as Label
 
 var rng := RandomNumberGenerator.new()
@@ -16,6 +17,7 @@ var stair_tex: Texture2D
 var floor_material: ShaderMaterial
 var step_y := 50.0
 var tile_grid: Array[Array] = []
+var _attack_hit_this_swing := false
 
 const PICKUP_SCENE := preload("res://scenes/pickup_item.tscn")
 const PUSHABLE_SCENE := preload("res://scenes/pushable_block.tscn")
@@ -26,15 +28,35 @@ func _ready():
 	var chosen := GameState.selected_character
 	if chosen == "ouda":
 		player = ouda
+		enemy = riale
 		var rc := riale.get_node_or_null("Camera2D") as Camera2D
 		if rc:
 			rc.enabled = false
-		riale.queue_free()
+		var pc := ouda.get_node_or_null("Camera2D") as Camera2D
+		if pc:
+			pc.zoom = Vector2(1.33, 1.33)
 	else:
+		player = riale
+		enemy = ouda
 		var oc := ouda.get_node_or_null("Camera2D") as Camera2D
 		if oc:
 			oc.enabled = false
-		ouda.queue_free()
+		var pc := riale.get_node_or_null("Camera2D") as Camera2D
+		if pc:
+			pc.zoom = Vector2(1.33, 1.33)
+
+	if is_instance_valid(enemy):
+		var ai := enemy.get_node_or_null("EnemyController") as Node
+		if not ai:
+			ai = preload("res://scripts/enemy_controller.gd").new()
+			enemy.add_child(ai)
+		ai.setup(player)
+		var cam := enemy.get_node_or_null("Camera2D") as Camera2D
+		if cam:
+			cam.enabled = false
+			cam.zoom = Vector2(1.33, 1.33)
+		if enemy.has_method("set_active"):
+			enemy.set_active(false)
 
 	var shader := load("res://shaders/tile_pbr.gdshader") as Shader
 	if shader:
@@ -132,6 +154,8 @@ func _build_floor():
 
 	if is_instance_valid(player):
 		player.reparent(floor_node, true)
+	if is_instance_valid(enemy):
+		enemy.reparent(floor_node, true)
 
 func _scatter_props():
 	var step_x := 65.0
@@ -292,7 +316,7 @@ func _spawn_water_zones():
 		water.z_index = (gx + gy) * 2 + 55
 		add_child(water)
 		move_child(water, 1)
-		water.set_rect(Vector2(130, 100))
+		water.set_rect(Vector2(100, 80))
 		if water_tex:
 			var tile := Sprite2D.new()
 			tile.texture = water_tex
@@ -309,6 +333,8 @@ func _update_z_indices():
 	if not is_instance_valid(player):
 		return
 	player.z_index = floori((player.global_position.y + 65.0) / step_y) * 2 + 1 + 50
+	if is_instance_valid(enemy):
+		enemy.z_index = floori((enemy.global_position.y + 65.0) / step_y) * 2 + 1 + 50
 
 func _process(_delta: float):
 	_update_z_indices()
@@ -325,12 +351,46 @@ func _process(_delta: float):
 		combat_tag = " [⚔]"
 	info.text = state_name + " " + dir_name + sprint_tag + combat_tag + hp_text + stamina_text
 
+	if is_instance_valid(enemy):
+		var enemy_tag := ""
+		if "direction" in enemy and "state" in enemy:
+			var e_dir: String = enemy.direction.capitalize().replace("_", " ")
+			var e_state_names := {0: "Idle", 1: "Walk", 2: "Run", 3: "Combat", 8: "Pickup", 9: "Push", 10: "ClimbH", 11: "ClimbUp", 12: "Death", 13: "Swim", 14: "Dmg"}
+			var e_st: String = e_state_names.get(enemy.state, "?")
+			enemy_tag = "   ENEMY: " + e_st + " " + e_dir
+		var enemy_hp_node := enemy.get_node_or_null("EnemyController") as Node
+		if enemy_hp_node:
+			var ec: Node = enemy_hp_node
+			if "current_hp" in ec and "max_hp" in ec:
+				enemy_tag += " HP:%d/%d" % [ec.get("current_hp"), ec.get("max_hp")]
+		info.text += enemy_tag
+
 	if Input.is_action_just_pressed("ui_accept") and player == riale and is_instance_valid(riale):
 		riale.get_node("Health").take_damage(1)
 	if Input.is_action_just_pressed("ui_focus_next") and player == riale and is_instance_valid(riale):
 		riale.get_node("Health").heal(2)
 	if Input.is_action_just_pressed("ui_cancel") and player == riale and is_instance_valid(riale):
 		riale.get_node("Health").take_damage(10)
+
+	if is_instance_valid(enemy):
+		var enemy_hp := enemy.get_node_or_null("EnemyController") as Node
+		if enemy_hp and enemy_hp.has_method("take_damage"):
+			_check_attack_hit(enemy_hp)
+
+
+func _check_attack_hit(enemy_hp: Node):
+	if not is_instance_valid(player) or not is_instance_valid(enemy):
+		return
+	if "state" in player:
+		var st = player.get("state")
+		if st == 6 or st == 7:
+			var dist := player.global_position.distance_to(enemy.global_position)
+			if dist < 80.0:
+				if not _attack_hit_this_swing:
+					_attack_hit_this_swing = true
+					enemy_hp.take_damage(1)
+		else:
+			_attack_hit_this_swing = false
 
 func _on_health_changed(hp, mhp):
 	hp_text = "   HP: %d/%d" % [hp, mhp]

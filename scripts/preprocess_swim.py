@@ -13,9 +13,9 @@ CELL_H = 448
 ROWS = 8
 
 TARGET_H = {
-    "down": 130, "down_left": 120, "down_right": 120,
-    "left": 130, "right": 130,
-    "up": 130, "up_left": 120, "up_right": 120,
+    "down": 200, "down_left": 200, "down_right": 200,
+    "left": 200, "right": 200,
+    "up": 200, "up_left": 200, "up_right": 200,
 }
 
 SOURCES = {
