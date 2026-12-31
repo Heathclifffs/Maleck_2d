@@ -1,0 +1,22 @@
+{
+  "taskName": "Riale Isometric (Maleck) — Godot 4.6",
+  "createdAt": "2026-10-26T08:00:00-07:00",
+  "currentSessionID": "134de352a7f14c54b8c82c74b4d9e5b6",
+  "status": "in_progress",
+  "currentPhase": "judgment_completed",
+  "nextAction": "VERDICT: Maleck incomplet pour un 'lancement' (aucun win/lose/progression, single encounter 1v1, _on_died = anim death seulement, signal died non traité). Technique OK: scenes boot, combat + dmg J->E et E->J confirmes, import headless ERROR=0/WARNING=0. Orienter vers analyse marketing chroniclewar.com en parallele (Option C de progression = ECIANEMENT ne pas pousser). Mettre a jour FUNDING et task-trk.",
+  "priorities": ["Gameplay viability of Maleck (game first, distinct from chroniclewar.com marketing analysis)", "Validation via script/scene/asset inspection + headless Godot runs (no CI/unit-test)"],
+  "blockers": [],
+  "relevantFiles": [
+    "game/scripts/riale.gd",
+    "game/scripts/ouda.gd",
+    "game/scripts/enemy_controller.gd",
+    "game/scripts/main.gd",
+    "game/scripts/health.gd",
+    "game/scripts/stamina.gd",
+    "game/scripts/game_state.gd",
+    "game/scripts/main_menu.gd",
+    "game/scripts/character_select.gd",
+    "game/scripts/water_zone.gd"
+  ]
+}
